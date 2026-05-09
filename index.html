@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DS-211 · Wi-Fi Intelligence</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        dark: '#0a0a0a',
+                        surface: '#171717',
+                        primary: '#38bdf8'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', system-ui, sans-serif; background-color: #0a0a0a; color: #ededed; }
+        .glass-panel { background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); backdrop-filter: blur(12px); }
+        .loader { border: 3px solid rgba(255, 255, 255, 0.1); border-top: 3px solid #38bdf8; border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="min-h-screen p-8 bg-dark">
+
+    <div class="max-w-4xl mx-auto">
+        
+        <!-- Header -->
+        <header class="mb-10 flex items-center justify-between border-b border-white/10 pb-6">
+            <div>
+                <h1 class="text-3xl font-bold tracking-tight">Wi-Fi Intelligence</h1>
+                <p class="text-sm text-gray-400 font-mono mt-1">PROJECT DS-211 · DECOUPLED ARCHITECTURE</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="relative flex h-3 w-3">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-3 w-3 bg-primary"></span>
+                </span>
+                <span class="text-xs font-mono tracking-widest text-primary">LIVE SYSTEM</span>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main>
+            <!-- Control Panel -->
+            <div class="glass-panel rounded-lg p-6 mb-6 flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-semibold">Network Heatmap Matrix</h2>
+                    <p class="text-sm text-gray-400">Fetching live spatial latency predictions from the ML pipeline.</p>
+                </div>
+                <button onclick="fetchHeatmap()" class="bg-white/10 hover:bg-white/20 transition-colors border border-white/10 px-4 py-2 rounded text-sm font-medium flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    Refresh Pipeline
+                </button>
+            </div>
+
+            <!-- Data Display -->
+            <div class="glass-panel rounded-lg overflow-hidden">
+                <div class="bg-white/5 border-b border-white/10 px-4 py-2 flex items-center justify-between">
+                    <span class="text-xs font-mono text-gray-400">/api/heatmap response</span>
+                    <div id="status-indicator" class="text-xs font-mono text-gray-500">Awaiting...</div>
+                </div>
+                
+                <div class="p-6 relative min-h-[300px]">
+                    <!-- Loading State -->
+                    <div id="loading-state" class="absolute inset-0 flex flex-col items-center justify-center bg-dark/50 backdrop-blur-sm z-10">
+                        <div class="loader mb-4"></div>
+                        <p class="text-sm font-mono text-gray-400">Connecting to Render backend...</p>
+                    </div>
+
+                    <!-- Error State -->
+                    <div id="error-state" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-dark/50 z-10">
+                        <p class="text-red-400 font-mono mb-2">Connection Refused</p>
+                        <p class="text-xs text-gray-500 text-center max-w-sm" id="error-msg"></p>
+                    </div>
+
+                    <!-- JSON Output -->
+                    <pre id="json-output" class="text-xs font-mono text-gray-300 overflow-x-auto h-96"></pre>
+                </div>
+            </div>
+        </main>
+
+    </div>
+
+    <script>
+        const API_URL = 'https://ds211-wifi-api.onrender.com/api/heatmap';
+        
+        async function fetchHeatmap() {
+            const loadingState = document.getElementById('loading-state');
+            const errorState = document.getElementById('error-state');
+            const output = document.getElementById('json-output');
+            const status = document.getElementById('status-indicator');
+            const errorMsg = document.getElementById('error-msg');
+
+            // Reset UI
+            loadingState.classList.remove('hidden');
+            errorState.classList.add('hidden');
+            output.textContent = '';
+            status.textContent = 'Fetching...';
+            status.className = 'text-xs font-mono text-yellow-400';
+
+            try {
+                const startTime = performance.now();
+                const response = await fetch(API_URL);
+                
+                if (!response.ok) throw new Error(`HTTP Error: ${response.status}`);
+                
+                const data = await response.json();
+                const duration = Math.round(performance.now() - startTime);
+
+                // Update UI on success
+                loadingState.classList.add('hidden');
+                output.textContent = JSON.stringify(data, null, 2);
+                
+                status.textContent = `200 OK (${duration}ms)`;
+                status.className = 'text-xs font-mono text-green-400';
+
+            } catch (error) {
+                // Update UI on error
+                loadingState.classList.add('hidden');
+                errorState.classList.remove('hidden');
+                errorMsg.textContent = error.message;
+                
+                status.textContent = 'FAILED';
+                status.className = 'text-xs font-mono text-red-400';
+            }
+        }
+
+        // Auto-fetch on load
+        window.addEventListener('DOMContentLoaded', fetchHeatmap);
+    </script>
+</body>
+</html>
